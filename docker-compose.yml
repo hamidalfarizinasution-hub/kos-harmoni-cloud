@@ -1,0 +1,166 @@
+
+name: kos-harmoni-cloud
+
+services:
+
+  mysql:
+
+    image: mysql:8.0
+
+    container_name: kh_mysql
+
+    restart: unless-stopped
+
+    environment:
+
+      MYSQL_ROOT_PASSWORD: rootpassword
+
+      MYSQL_DATABASE: kos_harmoni_db
+
+      MYSQL_USER: kos_user
+
+      MYSQL_PASSWORD: kos_password
+
+    volumes:
+
+      - kh_mysql_data:/var/lib/mysql
+
+    networks:
+
+      - kh_net
+
+    healthcheck:
+
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpassword"]
+
+      interval: 10s
+
+      timeout: 5s
+
+      retries: 5
+
+
+  proxysql:
+
+    image: proxysql/proxysql:2.6.3
+
+    container_name: kh_proxysql
+
+    restart: unless-stopped
+
+    volumes:
+
+      - ./proxysql/proxysql.cnf:/etc/proxysql.cnf
+
+    ports:
+
+      - "6035:6032"
+
+      - "6034:6033"
+
+    depends_on:
+
+      mysql:
+
+        condition: service_healthy
+
+    networks:
+
+      - kh_net
+
+
+  web:
+
+    build: ./app
+
+    container_name: kh_web
+
+    restart: unless-stopped
+
+    environment:
+
+      DB_HOST: proxysql
+
+      DB_PORT: 6033
+
+      DB_NAME: kos_harmoni_db
+
+      DB_USER: kos_user
+
+      DB_PASS: kos_password
+
+    ports:
+
+      - "8090:80"
+
+    depends_on:
+
+      - proxysql
+
+    networks:
+
+      - kh_net
+
+
+  netdata:
+
+    image: netdata/netdata:stable
+
+    container_name: kh_monitoring
+
+    restart: unless-stopped
+
+    ports:
+
+      - "19998:19999"
+
+    cap_add:
+
+      - SYS_PTRACE
+
+      - SYS_ADMIN
+
+    security_opt:
+
+      - apparmor:unconfined
+
+    volumes:
+
+      - kh_netdata_cfg:/etc/netdata
+
+      - kh_netdata_lib:/var/lib/netdata
+
+      - kh_netdata_cache:/var/cache/netdata
+
+      - /etc/passwd:/host/etc/passwd:ro
+
+      - /etc/group:/host/etc/group:ro
+
+      - /proc:/host/proc:ro
+
+      - /sys:/host/sys:ro
+
+      - /etc/os-release:/host/etc/os-release:ro
+
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    networks:
+
+      - kh_net
+
+volumes:
+
+  kh_mysql_data:
+
+  kh_netdata_cfg:
+
+  kh_netdata_lib:
+
+  kh_netdata_cache:
+
+networks:
+
+  kh_net:
+
+    driver: bridge
+

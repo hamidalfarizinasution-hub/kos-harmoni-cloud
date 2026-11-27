@@ -1,0 +1,9 @@
+
+backups/*.sql.gz
+
+backups/*.log
+
+*.env
+
+.DS_Store
+
